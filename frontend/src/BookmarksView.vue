@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { ArrowDownToLine, ArrowLeft, ArrowRight, Bookmark, Check, ExternalLink, Film, LoaderCircle, LockKeyhole, RefreshCw, ShieldCheck } from 'lucide-vue-next'
 
 const TOKEN_STORAGE_KEY = 'frame-access-token'
@@ -10,13 +10,17 @@ watch(accessToken, value => {
   else localStorage.removeItem(TOKEN_STORAGE_KEY)
 })
 const loading = ref(false)
-const downloading = ref(false)
-const taskPhase = ref('')
+// 每条视频各自的下载状态（按推文 ID）：进行中为 { phase }，失败为 { error }。
+// 每个任务只读写自己对应的条目，任务的提交、轮询与收尾互不阻塞。
+const downloadStates = reactive({})
+const inFlightCount = computed(() => Object.values(downloadStates).filter(state => state.phase).length)
 
 const PHASE_TEXT = {
   queued: '排队中…', resolving: '解析中…', downloading: '逐条下载中…',
   postprocessing: '打包中…',
 }
+// 单条视频没有"逐条"与打包环节，阶段文案更直接。
+const SINGLE_PHASE_TEXT = { ...PHASE_TEXT, downloading: '下载中…' }
 const error = ref('')
 const notice = ref('')
 const items = ref([])
@@ -78,12 +82,49 @@ function togglePage() {
     selected.value = Array.from(new Set([...selected.value, ...ids])).slice(0, 5)
   }
 }
-async function save(ids) {
-  if (!ids.length || downloading.value) return
+// 进行中的下载返回阶段文案；未在下载时返回 undefined。
+const phaseOf = id => downloadStates[id]?.phase
+
+function setPhase(ids, phase) {
+  ids.forEach(id => { downloadStates[id] = { phase } })
+}
+
+// 失败同时落在对应卡片与全局提示区：翻页后卡片不可见时仍能得知有任务失败。
+function markFailed(ids, label, reason) {
+  ids.forEach(id => { downloadStates[id] = { error: '下载失败：' + reason } })
+  error.value = `${label}下载失败：${reason}`
+}
+
+// 轮询单个任务直到终态，期间只更新本任务对应卡片的阶段。
+// 返回 null 表示任务已完成，否则返回失败原因。
+async function followTask(taskId, ids, phaseText) {
+  for (;;) {
+    await new Promise(r => setTimeout(r, 2000))
+    let task
+    try {
+      const s = await fetch('/api/tasks/' + taskId, { cache: 'no-store' })
+      if (!s.ok) throw new Error('任务状态查询失败')
+      task = await s.json()
+    } catch (e) { return e.message }
+    if (task.status === 'ready') return null
+    if (task.status === 'failed') return task.error || '批量下载失败'
+    if (task.status === 'canceled') return '任务已取消'
+    setPhase(ids, phaseText[task.status] || task.status)
+  }
+}
+
+async function save(requested) {
+  // 正在下载的视频不重复提交；其余视频各自提交，不等待其他任务。
+  const ids = requested.filter(id => !phaseOf(id))
+  if (!ids.length) return
   if (!accessToken.value.trim()) { error.value = '请输入 Frame 访问密钥'; return }
-  downloading.value = true
   error.value = ''
   notice.value = ''
+  setPhase(ids, '排队中…')
+  // 失败提示需要指明视频；在提交时取作者 handle，翻页后仍然可用。
+  const single = ids.length === 1 ? items.value.find(item => item.id === ids[0]) : null
+  const label = ids.length > 1 ? `${ids.length} 条视频`
+    : single?.username ? `@${single.username} 的视频` : `推文 ${ids[0]} 的视频`
   try {
     // 任务化：Worker 在服务端后台逐条下载打 ZIP，浏览器关闭也不丢任务。
     const key = (crypto.randomUUID && crypto.randomUUID()) ||
@@ -108,24 +149,13 @@ async function save(ids) {
     if (!res.ok) throw new Error(await apiError(res))
     const { id } = await res.json()
     // 任务创建成功即开始下载：反选本次提交的条目，方便继续挑选下一批。
-    selected.value = selected.value.filter(x => !ids.includes(x))
-    taskPhase.value = '排队中…'
-    for (;;) {
-      await new Promise(r => setTimeout(r, 2000))
-      const s = await fetch('/api/tasks/' + id, { cache: 'no-store' })
-      if (!s.ok) throw new Error('任务状态查询失败')
-      const task = await s.json()
-      taskPhase.value = PHASE_TEXT[task.status] || task.status
-      if (task.status === 'ready') {
-        notice.value = '打包完成，已开始保存。ZIP 中的 failed-ids.txt 会记录失败的推文 ID。'
-        window.location.href = '/api/tasks/' + id + '/file'
-        return
-      }
-      if (task.status === 'failed') throw new Error(task.error || '批量下载失败')
-      if (task.status === 'canceled') throw new Error('任务已取消')
-    }
-  } catch (e) { error.value = e.message || '下载失败' }
-  finally { downloading.value = false; taskPhase.value = '' }
+    selected.value = selected.value.filter(x => !requested.includes(x))
+    const reason = await followTask(id, ids, ids.length === 1 ? SINGLE_PHASE_TEXT : PHASE_TEXT)
+    if (reason) throw new Error(reason)
+    notice.value = '打包完成，已开始保存。ZIP 中的 failed-ids.txt 会记录失败的推文 ID。'
+    ids.forEach(tweetId => { delete downloadStates[tweetId] })
+    window.location.href = '/api/tasks/' + id + '/file'
+  } catch (e) { markFailed(ids, label, e.message || '下载失败') }
 }
 </script>
 
@@ -154,14 +184,14 @@ async function save(ids) {
 
     <div class="bookmark-toolbar">
       <label class="bookmark-switch"><input v-model="videosOnly" type="checkbox"/> 只看有视频的推文</label>
-      <span class="bookmark-count">本页 {{ visibleItems.length }} 条 · 已选 {{ selectedCount }}/5</span>
+      <span class="bookmark-count">本页 {{ visibleItems.length }} 条 · 已选 {{ selectedCount }}/5<template v-if="inFlightCount"> · {{ inFlightCount }} 个下载进行中，请保持页面打开</template></span>
     </div>
 
     <div v-if="items.length" class="bookmark-actions">
       <button type="button" class="bookmark-outline-btn" @click="togglePage">选择/取消本页视频</button>
-      <button type="button" class="primary-btn bookmark-batch-btn" :disabled="!selectedCount || downloading" @click="save(selected)">
-        <LoaderCircle v-if="downloading" class="spin" :size="16"/><ArrowDownToLine v-else :size="16"/>
-        {{ downloading ? (taskPhase || '正在准备…') + ' · 保持页面打开' : '下载已选 ' + selectedCount + ' 条' }}
+      <button type="button" class="primary-btn bookmark-batch-btn" :disabled="!selectedCount" @click="save(selected)">
+        <ArrowDownToLine :size="16"/>
+        下载已选 {{ selectedCount }} 条
       </button>
     </div>
 
@@ -185,12 +215,13 @@ async function save(ids) {
           <div class="bookmark-card-foot">
             <a :href="item.url" target="_blank" rel="noopener noreferrer" title="在 X 中打开"><ExternalLink :size="15"/> 原推文</a>
             <div class="bookmark-card-controls">
-              <button v-if="item.has_video" type="button" class="bookmark-small" :disabled="downloading" @click="save([item.id])"><ArrowDownToLine :size="15"/> 下载</button>
+              <button v-if="item.has_video" type="button" class="bookmark-small" :class="{ 'is-downloading': phaseOf(item.id) }" :disabled="!!phaseOf(item.id)" @click="save([item.id])"><LoaderCircle v-if="phaseOf(item.id)" class="spin" :size="15"/><ArrowDownToLine v-else :size="15"/> {{ phaseOf(item.id) || '下载' }}</button>
               <button type="button" class="bookmark-select" :class="{ active: selected.includes(item.id) }" :disabled="!item.has_video || (selectedCount >= 5 && !selected.includes(item.id))" @click="toggle(item.id)" :aria-label="selected.includes(item.id) ? '取消选择' : '选择视频'">
                 <Check v-if="selected.includes(item.id)" :size="15"/><span v-else>+</span>
               </button>
             </div>
           </div>
+          <div v-if="downloadStates[item.id]?.error" class="bookmark-card-error" role="alert">{{ downloadStates[item.id].error }}</div>
         </div>
       </article>
     </div>

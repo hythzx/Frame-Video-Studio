@@ -83,6 +83,8 @@
 .bookmark-paging{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:25px 0}
 .bookmark-notice{padding:13px 15px;background:#24372d;border:1px solid #4a6d52;color:#d1eac5;border-radius:9px;font-size:12px}
 .bookmark-message{margin:12px 0}
+.bookmark-small.is-downloading:disabled{opacity:1;cursor:default}
+.bookmark-card-error{margin-top:10px;padding:8px 10px;background:#402527;border-radius:7px;font-size:11px;line-height:1.6;color:#ffaaa9;overflow-wrap:anywhere}
 @media(max-width:700px){.bookmark-workspace{margin-top:35px}.bookmark-heading{display:block}.bookmark-private{display:none}.bookmark-token-row{flex-direction:column}.bookmark-grid{grid-template-columns:1fr}.bookmark-paging span{font-size:10px}.bookmark-batch-btn{width:auto}}
 
 /* Extraction history */
