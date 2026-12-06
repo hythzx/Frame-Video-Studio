@@ -85,7 +85,7 @@ Video downloads run in the Worker and return a task ID immediately. Audio, subti
 | `TWITTER_COOKIES` | Unset | Optional X login cookies; required for bookmark browsing |
 | `BILI_COOKIES` | Unset | Optional Bilibili login cookies |
 | `FRAME_ACCESS_TOKEN` | Unset | Independent access key protecting private bookmark APIs |
-| `WORKER_CONCURRENCY` | `2` | Background video task concurrency in the Worker |
+| `WORKER_CONCURRENCY` | `15` | Background video task concurrency in the Worker |
 
 Default `compose.yaml` mounts the named volume `frame-data` at `/data`. The API and Worker use this volume for SQLite and completed video files, with a smaller tmpfs for ephemeral work. Do not remove that volume unless intentionally deleting the data.
 

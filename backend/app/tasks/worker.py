@@ -1,7 +1,7 @@
 """下载任务 Worker：独立进程，轮询认领任务并执行 yt-dlp 下载与合并。
 
 启动时恢复中断任务；执行失败分类记录，不无限重试。并发由
-WORKER_CONCURRENCY（默认 2）控制。
+WORKER_CONCURRENCY（默认 15）控制。
 """
 import json
 import shutil
@@ -76,7 +76,7 @@ def main() -> None:
     recovered = store.recover_running()
     print(f"[worker] recovered {len(recovered)} interrupted task(s)", flush=True)
 
-    concurrency = int(os.getenv("WORKER_CONCURRENCY", "2"))
+    concurrency = int(os.getenv("WORKER_CONCURRENCY", "15"))
     print(f"[worker] started, concurrency={concurrency}", flush=True)
     ttl_hours = float(os.getenv("FILE_TTL_HOURS", "6"))
     with ThreadPoolExecutor(max_workers=concurrency) as pool:

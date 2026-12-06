@@ -93,7 +93,7 @@ docker compose up -d
 | `TWITTER_COOKIES` | 空 | 可选，X 登录 Cookie；私人书签功能需配置 `auth_token` 和 `ct0` |
 | `BILI_COOKIES` | 空 | 可选，Bilibili 登录 Cookie |
 | `FRAME_ACCESS_TOKEN` | 空 | 启用私人书签访问所需的独立密钥，至少 20 个字符 |
-| `WORKER_CONCURRENCY` | `2`（Worker 内默认） | 后台视频任务执行线程数 |
+| `WORKER_CONCURRENCY` | `15` | 后台视频任务执行线程数 |
 
 服务器使用 Cookie 时，请限制 `.env` 文件访问权限，例如 `chmod 600 .env`。使用任何登录 Cookie 都可能遇到过期、访问限制或风控。
 
