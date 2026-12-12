@@ -12,6 +12,7 @@ services:
       - TWITTER_COOKIES=${TWITTER_COOKIES:-}
       - FRAME_ACCESS_TOKEN=${FRAME_ACCESS_TOKEN:-}
       - BILI_COOKIES=${BILI_COOKIES:-}
+      - YOUTUBE_COOKIES=${YOUTUBE_COOKIES:-}
     read_only: true
     tmpfs:
       - /tmp:size=2g,mode=1777

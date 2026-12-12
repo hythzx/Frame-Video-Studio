@@ -7,6 +7,7 @@ x-backend-env: &backend-env
   - FILE_TTL_HOURS=${FILE_TTL_HOURS:-6}
   - WORKER_CONCURRENCY=${WORKER_CONCURRENCY:-15}
   - BILI_COOKIES=${BILI_COOKIES:-}
+  - YOUTUBE_COOKIES=${YOUTUBE_COOKIES:-}
 
 services:
   api:

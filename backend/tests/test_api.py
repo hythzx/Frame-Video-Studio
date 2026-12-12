@@ -98,6 +98,7 @@ def test_cookies_applied_to_ydl(monkeypatch):
     # 新版 yt-dlp 不再支持 cookiejar 选项，必须在构造后注入其全局 jar。
     monkeypatch.setenv("TWITTER_COOKIES", "auth_token=abc; ct0=def")
     monkeypatch.setenv("BILI_COOKIES", "SESSDATA=xyz; bili_jct=tok")
+    monkeypatch.setenv("YOUTUBE_COOKIES", "SID=ytsid; LOGIN_INFO=ytinfo")
     from yt_dlp import YoutubeDL
     with YoutubeDL({"quiet": True}) as ydl:
         main._apply_cookies(ydl)
@@ -106,6 +107,10 @@ def test_cookies_applied_to_ydl(monkeypatch):
     assert injected.get("ct0") == "def"
     assert injected.get("SESSDATA") == "xyz"
     assert injected.get("bili_jct") == "tok"
+    assert injected.get("SID") == "ytsid"
+    assert injected.get("LOGIN_INFO") == "ytinfo"
+    yt_cookies = [c for c in ydl.cookiejar if c.domain == ".youtube.com"]
+    assert {c.name for c in yt_cookies} == {"SID", "LOGIN_INFO"}
 
 def test_apply_cookies_skips_bili_when_disabled(monkeypatch):
     # B 站 cookie 被服务端吊销后（降级标记置位），请求不再携带 BILI_COOKIES。

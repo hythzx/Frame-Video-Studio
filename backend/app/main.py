@@ -178,6 +178,7 @@ def canonical_url(value: str) -> tuple[str, str]:
 
 X_COOKIE_DOMAINS = (".x.com", ".twitter.com")
 BILI_COOKIE_DOMAINS = (".bilibili.com",)
+YOUTUBE_COOKIE_DOMAINS = (".youtube.com",)
 
 
 def _cookie_jar_from_env(env_name: str, domains: tuple) -> http.cookiejar.CookieJar | None:
@@ -212,7 +213,10 @@ def _apply_cookies(ydl) -> None:
 
     新版 yt-dlp 已不支持 cookiejar 选项，只能在构造后写入其全局 jar。
     """
-    jars = [_twitter_cookie_jar()]
+    jars = [
+        _twitter_cookie_jar(),
+        _cookie_jar_from_env("YOUTUBE_COOKIES", YOUTUBE_COOKIE_DOMAINS),
+    ]
     if not _bili_cookies_disabled:
         jars.append(_cookie_jar_from_env("BILI_COOKIES", BILI_COOKIE_DOMAINS))
     for jar in jars:
