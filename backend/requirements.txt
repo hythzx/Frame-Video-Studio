@@ -1,4 +1,6 @@
 fastapi>=0.115,<1
 uvicorn[standard]>=0.34,<1
 yt-dlp>=2025.1.1
+# YouTube 签名/n 挑战的解算脚本分布，需与镜像内 deno 运行时配合使用
+yt-dlp-ejs>=0.9
 pydantic>=2.9,<3
